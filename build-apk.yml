@@ -30,11 +30,27 @@ jobs:
         with:
           gradle-version: 8.7
 
+      - name: Locate Android project
+        id: locate
+        shell: bash
+        run: |
+          if [ -f settings.gradle.kts ] || [ -f settings.gradle ]; then
+            echo "project_dir=." >> "$GITHUB_OUTPUT"
+          else
+            dir=$(find . -maxdepth 3 -type f \( -name settings.gradle.kts -o -name settings.gradle \) | head -n 1 | xargs -I{} dirname "{}")
+            if [ -z "$dir" ]; then
+              echo "Could not find settings.gradle(.kts)" >&2
+              exit 1
+            fi
+            echo "project_dir=$dir" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build debug APK
-        run: gradle assembleDebug
+        working-directory: ${{ steps.locate.outputs.project_dir }}
+        run: gradle assembleDebug --stacktrace --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: rahil-workout-companion-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.locate.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk
